@@ -6,19 +6,19 @@ source /usr/share/yunohost/helpers
 #=================================================
 # BACKUP APP FILES (excluding venv — recreated on restore)
 #=================================================
-ynh_script_progression --message="Backing up $app files..." --weight=5
+ynh_script_progression "Backing up $app files..."
 
-ynh_backup --src_path="$install_dir/backend"
-ynh_backup --src_path="$install_dir/frontend"
+ynh_backup "$install_dir/backend"
+ynh_backup "$install_dir/frontend"
 
 #=================================================
 # BACKUP DATABASE
 #=================================================
-ynh_script_progression --message="Backing up database..." --weight=5
+ynh_script_progression "Backing up database..."
 
-ynh_backup --src_path="$data_dir"
+ynh_backup "$data_dir"
 
 #=================================================
 # END
 #=================================================
-ynh_script_progression --message="Backup of $app completed!" --last
+ynh_script_progression "Backup of $app completed!"

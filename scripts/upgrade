@@ -6,21 +6,21 @@ source /usr/share/yunohost/helpers
 #=================================================
 # STOP SERVICE
 #=================================================
-ynh_script_progression --message="Stopping $app service..." --weight=1
+ynh_script_progression "Stopping $app service..."
 
-ynh_systemd_action --service_name="$app" --action=stop --log_path=systemd || true
+ynh_systemctl --service="$app" --action=stop || true
 
 #=================================================
 # COPY SOURCES
 #=================================================
-ynh_script_progression --message="Upgrading application files..." --weight=3
+ynh_script_progression "Upgrading application files..."
 
 ynh_copy_app_sources "$install_dir"
 
 #=================================================
 # UPDATE PYTHON DEPENDENCIES
 #=================================================
-ynh_script_progression --message="Updating Python dependencies..." --weight=10
+ynh_script_progression "Updating Python dependencies..."
 
 if [ ! -d "$install_dir/venv" ]; then
     python3 -m venv "$install_dir/venv"
@@ -31,10 +31,9 @@ fi
 #=================================================
 # REGENERATE CONFIGURATION
 #=================================================
-ynh_script_progression --message="Updating configuration..." --weight=1
+ynh_script_progression "Updating configuration..."
 
-# Read existing API key from settings (do not rotate it on upgrade)
-api_key=$(ynh_app_setting_get --app="$app" --key=api_key)
+api_key=$(ynh_app_setting_get --key=api_key)
 
 cat > "$install_dir/.env" <<EOF
 MUSCU_API_KEY=$api_key
@@ -48,13 +47,14 @@ chown -R "$app:$app" "$install_dir"
 #=================================================
 # SYSTEMD & NGINX
 #=================================================
-ynh_script_progression --message="Updating systemd and NGINX configuration..." --weight=2
+ynh_script_progression "Updating systemd and NGINX configuration..."
 
-ynh_add_systemd_config
-ynh_add_nginx_config
-ynh_systemd_action --service_name="$app" --action=start --log_path=systemd --line_match="Application startup complete"
+ynh_config_add_systemd
+yunohost service add "$app" --description="Muscu workout tracker" --log_type=systemd
+ynh_config_add_nginx
+ynh_systemctl --service="$app" --action=start --wait_until="Application startup complete" --log_path=systemd
 
 #=================================================
 # END
 #=================================================
-ynh_script_progression --message="Upgrade of $app completed!" --last
+ynh_script_progression "Upgrade of $app completed!"

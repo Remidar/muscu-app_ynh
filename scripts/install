@@ -6,14 +6,14 @@ source /usr/share/yunohost/helpers
 #=================================================
 # COPY APP SOURCES
 #=================================================
-ynh_script_progression --message="Setting up application files..." --weight=3
+ynh_script_progression "Setting up application files..."
 
 ynh_copy_app_sources "$install_dir"
 
 #=================================================
 # PYTHON VIRTUAL ENVIRONMENT
 #=================================================
-ynh_script_progression --message="Creating Python virtual environment..." --weight=10
+ynh_script_progression "Creating Python virtual environment..."
 
 python3 -m venv "$install_dir/venv"
 "$install_dir/venv/bin/pip" install --quiet --upgrade pip
@@ -22,10 +22,10 @@ python3 -m venv "$install_dir/venv"
 #=================================================
 # CONFIGURATION
 #=================================================
-ynh_script_progression --message="Generating configuration..." --weight=1
+ynh_script_progression "Generating configuration..."
 
 api_key=$(ynh_string_random --length=32)
-ynh_app_setting_set --app="$app" --key=api_key --value="$api_key"
+ynh_app_setting_set --key=api_key --value="$api_key"
 
 cat > "$install_dir/.env" <<EOF
 MUSCU_API_KEY=$api_key
@@ -38,19 +38,20 @@ chown "$app:$app" "$install_dir/.env"
 #=================================================
 # SYSTEMD
 #=================================================
-ynh_script_progression --message="Configuring systemd service..." --weight=1
+ynh_script_progression "Configuring systemd service..."
 
-ynh_add_systemd_config
-ynh_systemd_action --service_name="$app" --action=start --log_path=systemd --line_match="Application startup complete"
+ynh_config_add_systemd
+yunohost service add "$app" --description="Muscu workout tracker" --log_type=systemd
+ynh_systemctl --service="$app" --action=start --wait_until="Application startup complete" --log_path=systemd
 
 #=================================================
 # NGINX
 #=================================================
-ynh_script_progression --message="Configuring NGINX web server..." --weight=1
+ynh_script_progression "Configuring NGINX web server..."
 
-ynh_add_nginx_config
+ynh_config_add_nginx
 
 #=================================================
 # END
 #=================================================
-ynh_script_progression --message="Installation of $app completed!" --last
+ynh_script_progression "Installation of $app completed!"

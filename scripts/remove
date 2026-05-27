@@ -6,19 +6,22 @@ source /usr/share/yunohost/helpers
 #=================================================
 # STOP AND REMOVE SERVICE
 #=================================================
-ynh_script_progression --message="Stopping and removing $app service..." --weight=2
+ynh_script_progression "Stopping and removing $app service..."
 
-ynh_systemd_action --service_name="$app" --action=stop --log_path=systemd || true
-ynh_remove_systemd_config
+ynh_systemctl --service="$app" --action=stop || true
+if yunohost service status "$app" >/dev/null 2>&1; then
+    yunohost service remove "$app"
+fi
+ynh_config_remove_systemd
 
 #=================================================
 # REMOVE NGINX CONFIGURATION
 #=================================================
-ynh_script_progression --message="Removing NGINX configuration..." --weight=1
+ynh_script_progression "Removing NGINX configuration..."
 
-ynh_remove_nginx_config
+ynh_config_remove_nginx
 
 #=================================================
 # END
 #=================================================
-ynh_script_progression --message="Removal of $app completed!" --last
+ynh_script_progression "Removal of $app completed!"
