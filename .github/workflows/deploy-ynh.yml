@@ -106,6 +106,12 @@ jobs:
             IS_INSTALLED=$(sudo yunohost app list --output-as json \
               | python3 -c "import sys,json; ids=[a['id'] for a in json.load(sys.stdin).get('apps',[])]; print('yes' if '$APP_ID' in ids else 'no')")
 
+            echo "==> Nginx conf for domain $APP_DOMAIN:"
+            ls /etc/nginx/conf.d/$APP_DOMAIN.d/ 2>/dev/null || echo "(directory empty or missing)"
+            for f in /etc/nginx/conf.d/$APP_DOMAIN.d/*.conf; do
+              [ -f "$f" ] && echo "--- $f ---" && cat "$f" || true
+            done
+
             if [ "$IS_INSTALLED" = "yes" ]; then
               echo "==> App $APP_ID found — upgrading…"
               sudo yunohost app upgrade "$APP_ID" -u "$SOURCE_URL" --no-safety-backup
