@@ -112,6 +112,13 @@ jobs:
               [ -f "$f" ] && echo "--- $f ---" && cat "$f" || true
             done
 
+            # Remove legacy manual nginx conf left from pre-YunoHost deployment
+            if [ -f "/etc/nginx/conf.d/$APP_DOMAIN.d/app.conf" ]; then
+              echo "==> Removing legacy app.conf (pre-YunoHost manual install)..."
+              sudo rm -f "/etc/nginx/conf.d/$APP_DOMAIN.d/app.conf"
+              sudo nginx -t && sudo systemctl reload nginx || true
+            fi
+
             if [ "$IS_INSTALLED" = "yes" ]; then
               echo "==> App $APP_ID found — upgrading…"
               sudo yunohost app upgrade "$APP_ID" -u "$SOURCE_URL" --no-safety-backup
