@@ -21,8 +21,8 @@ ynh_copy_app_sources() {
         --exclude='*.pyc' \
         --exclude='*.pyo' \
         --exclude='backend/muscu.db' \
-        --exclude='backend/venv/' \
-        --exclude='backend/.env' \
+        --exclude='venv/' \
+        --exclude='.env' \
         "$pkg_dir/" "$dest/"
 
     chown -R "$app:$app" "$dest"
