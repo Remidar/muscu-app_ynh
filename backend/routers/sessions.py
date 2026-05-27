@@ -1,7 +1,7 @@
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from database import db
 from models import SessionIn
@@ -21,23 +21,60 @@ def list_sessions(
     limit: Optional[int] = Query(None),
     offset: int = Query(0),
 ):
+    tag_clause = (
+        "AND EXISTS ("
+        "  SELECT 1 FROM json_each(s.tags)"
+        "  WHERE LOWER(json_each.value) = LOWER(?)"
+        ")"
+        if tag
+        else ""
+    )
+    params: list = [tag] if tag else []
+
     with db() as con:
-        rows = con.execute("""
+        total = con.execute(
+            f"SELECT COUNT(*) FROM session s WHERE 1=1 {tag_clause}",
+            params,
+        ).fetchone()[0]
+
+        limit_clause = ""
+        if limit is not None:
+            limit_clause = f"LIMIT {int(limit)} OFFSET {int(offset)}"
+        elif offset:
+            limit_clause = f"LIMIT -1 OFFSET {int(offset)}"
+        rows = con.execute(
+            f"""
             SELECT s.*, COUNT(DISTINCT l.exercise_id) AS exercise_count
             FROM session s
             LEFT JOIN log l ON l.session_id = s.id
+            WHERE 1=1 {tag_clause}
             GROUP BY s.id
             ORDER BY s.date DESC
-        """).fetchall()
-        sessions = [session_row(r) for r in rows]
-        if tag:
-            sessions = [
-                s for s in sessions if tag.lower() in [t.lower() for t in s["tags"]]
-            ]
-        total = len(sessions)
-        end = offset + limit if limit is not None else None
-        sessions = sessions[offset:end]
-        return {"data": sessions, "total": total, "limit": limit, "offset": offset}
+            {limit_clause}
+            """,
+            params,
+        ).fetchall()
+
+    sessions = [session_row(r) for r in rows]
+    return {"data": sessions, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/api/sessions/{sid}")
+def get_session(sid: int):
+    with db() as con:
+        row = con.execute(
+            """
+            SELECT s.*, COUNT(DISTINCT l.exercise_id) AS exercise_count
+            FROM session s
+            LEFT JOIN log l ON l.session_id = s.id
+            WHERE s.id = ?
+            GROUP BY s.id
+            """,
+            (sid,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return session_row(row)
 
 
 @router.post("/api/sessions")

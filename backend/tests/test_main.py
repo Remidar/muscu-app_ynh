@@ -169,3 +169,120 @@ class TestExercises:
         r = client.get("/api/exercises/frequent", headers=HEADERS)
         assert r.status_code == 200
         assert isinstance(r.json(), list)
+
+
+class TestSessionById:
+    def test_get_session_ok(self, client):
+        r = client.post("/api/sessions", headers=HEADERS,
+                        json={"date": "2024-03-10", "notes": "leg day", "tags": ["legs"]})
+        sid = r.json()["id"]
+        r2 = client.get(f"/api/sessions/{sid}", headers=HEADERS)
+        assert r2.status_code == 200
+        body = r2.json()
+        assert body["id"] == sid
+        assert body["date"] == "2024-03-10"
+        assert body["notes"] == "leg day"
+        assert "legs" in body["tags"]
+
+    def test_get_session_not_found(self, client):
+        r = client.get("/api/sessions/9999", headers=HEADERS)
+        assert r.status_code == 404
+
+    def test_get_session_exercise_count(self, client):
+        r = client.post("/api/sessions", headers=HEADERS,
+                        json={"date": "2024-03-10", "notes": "", "tags": []})
+        sid = r.json()["id"]
+        client.post(f"/api/sessions/{sid}/logs", headers=HEADERS,
+                    json={"exercise": "Squat", "sets": [{"reps": 5, "weight": 100}]})
+        client.post(f"/api/sessions/{sid}/logs", headers=HEADERS,
+                    json={"exercise": "RDL", "sets": [{"reps": 8, "weight": 80}]})
+        body = client.get(f"/api/sessions/{sid}", headers=HEADERS).json()
+        assert body["exercise_count"] == 2
+
+
+class TestSessionPatch:
+    def test_patch_session(self, client):
+        r = client.post("/api/sessions", headers=HEADERS,
+                        json={"date": "2024-02-01", "notes": "original", "tags": ["push"]})
+        sid = r.json()["id"]
+        patch = client.patch(f"/api/sessions/{sid}", headers=HEADERS,
+                             json={"date": "2024-02-02", "notes": "updated", "tags": ["pull"]})
+        assert patch.status_code == 200
+
+        s = client.get(f"/api/sessions/{sid}", headers=HEADERS).json()
+        assert s["date"] == "2024-02-02"
+        assert s["notes"] == "updated"
+        assert "pull" in s["tags"]
+        assert "push" not in s["tags"]
+
+
+class TestCascadeDelete:
+    def test_delete_session_removes_logs(self, client):
+        r = client.post("/api/sessions", headers=HEADERS,
+                        json={"date": "2024-04-01", "notes": "", "tags": []})
+        sid = r.json()["id"]
+        client.post(f"/api/sessions/{sid}/logs", headers=HEADERS,
+                    json={"exercise": "Bench", "sets": [{"reps": 5, "weight": 80}]})
+        logs_before = client.get(f"/api/sessions/{sid}/logs", headers=HEADERS).json()
+        assert len(logs_before) == 1
+
+        client.delete(f"/api/sessions/{sid}", headers=HEADERS)
+        # Session is gone
+        assert client.get(f"/api/sessions/{sid}", headers=HEADERS).status_code == 404
+        # Logs are gone (foreign key cascade)
+        logs_after = client.get(f"/api/sessions/{sid}/logs", headers=HEADERS).json()
+        assert logs_after == []
+
+
+class TestTags:
+    def test_tags_list(self, client):
+        client.post("/api/sessions", headers=HEADERS,
+                    json={"date": "2024-01-01", "notes": "", "tags": ["push", "chest"]})
+        client.post("/api/sessions", headers=HEADERS,
+                    json={"date": "2024-01-02", "notes": "", "tags": ["pull"]})
+        tags = client.get("/api/tags", headers=HEADERS).json()
+        assert sorted(tags) == ["chest", "pull", "push"]
+
+    def test_tags_deduplicated(self, client):
+        client.post("/api/sessions", headers=HEADERS,
+                    json={"date": "2024-01-01", "notes": "", "tags": ["push"]})
+        client.post("/api/sessions", headers=HEADERS,
+                    json={"date": "2024-01-02", "notes": "", "tags": ["push"]})
+        tags = client.get("/api/tags", headers=HEADERS).json()
+        assert tags.count("push") == 1
+
+
+class TestProgress:
+    def _setup(self, client):
+        r = client.post("/api/sessions", headers=HEADERS,
+                        json={"date": "2024-01-10", "notes": "", "tags": []})
+        sid = r.json()["id"]
+        client.post(f"/api/sessions/{sid}/logs", headers=HEADERS,
+                    json={"exercise": "Squat", "sets": [
+                        {"reps": 5, "weight": 100},
+                        {"reps": 5, "weight": 105},
+                    ]})
+        return sid
+
+    def test_progress_returns_sets(self, client):
+        self._setup(client)
+        body = client.get("/api/progress/Squat", headers=HEADERS).json()
+        assert body["total"] == 2
+        assert len(body["data"]) == 2
+        assert body["data"][0]["weight"] == 100.0
+
+    def test_progress_case_insensitive(self, client):
+        self._setup(client)
+        body = client.get("/api/progress/squat", headers=HEADERS).json()
+        assert body["total"] == 2
+
+    def test_progress_pagination(self, client):
+        self._setup(client)
+        body = client.get("/api/progress/Squat?limit=1", headers=HEADERS).json()
+        assert body["total"] == 2
+        assert len(body["data"]) == 1
+
+    def test_progress_unknown_exercise(self, client):
+        body = client.get("/api/progress/Unknown", headers=HEADERS).json()
+        assert body["total"] == 0
+        assert body["data"] == []

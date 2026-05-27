@@ -66,10 +66,9 @@ async function handleSessionDeepLink() {
   if (!raw) return;
   const sid = parseInt(raw, 10);
   if (!Number.isFinite(sid)) return;
-  const data = await apiFetch(`${API}/api/sessions`).then(r => r.json());
-  const sessions = data.data ?? data;
-  const s = sessions.find(x => x.id === sid);
-  if (!s) return;
+  const resp = await apiFetch(`${API}/api/sessions/${sid}`);
+  if (!resp.ok) return;
+  const s = await resp.json();
   await openSession(s.id, s.date, s.notes || "");
   stripSessionQueryFromUrl();
 }
@@ -209,10 +208,9 @@ async function deleteSession(id) {
 async function openEditModal(id) {
   closeModal();
   editSessionId = id;
-  const data = await apiFetch(`${API}/api/sessions`).then(r => r.json());
-  const sessions = data.data ?? data;
-  const s = sessions.find(x => x.id === id);
-  if (!s) return;
+  const resp = await apiFetch(`${API}/api/sessions/${id}`);
+  if (!resp.ok) return;
+  const s = await resp.json();
   document.getElementById("edit-date").value = s.date;
   document.getElementById("edit-notes").value = s.notes || "";
   editTags = [...(s.tags || [])];
@@ -359,13 +357,13 @@ function addSetRow() {
 
 async function saveExercise() {
   const exercise = document.getElementById("input-exercise").value.trim();
-  if (!exercise) return alert("Nom de l'exercice requis");
+  if (!exercise) { showError("Nom de l'exercice requis"); return; }
   const rows = document.querySelectorAll("#sets-builder .set-row");
   const sets = Array.from(rows).map(row => ({
     reps: parseInt(row.querySelector(".input-reps").value) || null,
     weight: parseFloat(row.querySelector(".input-weight").value) || null,
   })).filter(s => s.reps || s.weight);
-  if (!sets.length) return alert("Ajoute au moins un set");
+  if (!sets.length) { showError("Ajoute au moins un set"); return; }
 
   await apiFetch(`${API}/api/sessions/${currentSessionId}/logs`, {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -418,13 +416,13 @@ function addEditSetRow() {
 
 async function saveEditExercise() {
   const exercise = document.getElementById("edit-exercise-name").value.trim();
-  if (!exercise) return alert("Nom de l'exercice requis");
+  if (!exercise) { showError("Nom de l'exercice requis"); return; }
   const rows = document.querySelectorAll("#edit-exercise-sets .set-row");
   const sets = Array.from(rows).map(row => ({
     reps: parseInt(row.querySelector(".input-reps").value) || null,
     weight: parseFloat(row.querySelector(".input-weight").value) || null,
   })).filter(s => s.reps || s.weight);
-  if (!sets.length) return alert("Ajoute au moins un set");
+  if (!sets.length) { showError("Ajoute au moins un set"); return; }
 
   await Promise.all(editExerciseLogIds.map(id =>
     apiFetch(`${API}/api/logs/${id}`, { method: "DELETE" })

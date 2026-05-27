@@ -32,16 +32,32 @@ def get_progress(
     offset: int = Query(0),
 ):
     with db() as con:
-        rows = con.execute("""
+        total = con.execute(
+            """
+            SELECT COUNT(*)
+            FROM log l
+            JOIN exercise e ON e.id = l.exercise_id
+            WHERE LOWER(e.name) = LOWER(?)
+            """,
+            (exercise,),
+        ).fetchone()[0]
+
+        limit_clause = ""
+        if limit is not None:
+            limit_clause = f"LIMIT {int(limit)} OFFSET {int(offset)}"
+        elif offset:
+            limit_clause = f"LIMIT -1 OFFSET {int(offset)}"
+        rows = con.execute(
+            f"""
             SELECT s.date, l.set_number, l.reps, l.weight
             FROM log l
-            JOIN exercise e ON e.id=l.exercise_id
-            JOIN session s ON s.id=l.session_id
-            WHERE LOWER(e.name)=LOWER(?)
+            JOIN exercise e ON e.id = l.exercise_id
+            JOIN session s ON s.id = l.session_id
+            WHERE LOWER(e.name) = LOWER(?)
             ORDER BY s.date, l.set_number
-        """, (exercise,)).fetchall()
-        data = [dict(r) for r in rows]
-        total = len(data)
-        end = offset + limit if limit is not None else None
-        data = data[offset:end]
-        return {"data": data, "total": total, "limit": limit, "offset": offset}
+            {limit_clause}
+            """,
+            (exercise,),
+        ).fetchall()
+
+    return {"data": [dict(r) for r in rows], "total": total, "limit": limit, "offset": offset}
