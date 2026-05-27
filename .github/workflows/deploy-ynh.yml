@@ -32,15 +32,18 @@ jobs:
           DEFAULT_APP_ID: muscu-app
           DEFAULT_SOURCE_URL: https://github.com/rdarocha-bcg/muscu-app_ynh
           DEFAULT_APP_PATH: /
+          DEFAULT_APP_DOMAIN: muscu.remidarocha.fr
           VAR_APP_ID: ${{ vars.YNH_APP_INSTANCE_ID }}
           VAR_SOURCE_URL: ${{ vars.YNH_APP_SOURCE_URL }}
           VAR_SSH_PORT: ${{ vars.YNH_SSH_PORT }}
           VAR_APP_PATH: ${{ vars.YNH_APP_PATH }}
+          VAR_APP_DOMAIN: ${{ vars.YNH_APP_DOMAIN }}
         run: |
           APP_ID="${VAR_APP_ID:-$DEFAULT_APP_ID}"
           SOURCE_URL="${VAR_SOURCE_URL:-$DEFAULT_SOURCE_URL}"
           SSH_PORT="${VAR_SSH_PORT:-22}"
           APP_PATH="${VAR_APP_PATH:-$DEFAULT_APP_PATH}"
+          APP_DOMAIN="${VAR_APP_DOMAIN:-$DEFAULT_APP_DOMAIN}"
 
           case "$SOURCE_URL" in
             *_ynh|*_ynh.git) ;;
@@ -54,6 +57,7 @@ jobs:
           echo "SOURCE_URL=$SOURCE_URL" >> "$GITHUB_ENV"
           echo "SSH_PORT=$SSH_PORT"     >> "$GITHUB_ENV"
           echo "APP_PATH=$APP_PATH"     >> "$GITHUB_ENV"
+          echo "APP_DOMAIN=$APP_DOMAIN" >> "$GITHUB_ENV"
 
       - name: Setup SSH private key
         env:
@@ -87,11 +91,12 @@ jobs:
               -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
               -o IdentitiesOnly=yes \
               "$SSH_USER@$SSH_HOST" bash -s -- \
-              "$APP_ID" "$SOURCE_URL" "$APP_PATH" <<'ENDSSH'
+              "$APP_ID" "$SOURCE_URL" "$APP_PATH" "$APP_DOMAIN" <<'ENDSSH'
             set -euo pipefail
             APP_ID="$1"
             SOURCE_URL="$2"
             APP_PATH="$3"
+            APP_DOMAIN="$4"
 
             echo "==> Installed YunoHost apps:"
             sudo yunohost app list --output-as json \
@@ -107,7 +112,7 @@ jobs:
             else
               echo "==> App $APP_ID not found — installing…"
               sudo yunohost app install "$SOURCE_URL" \
-                --args "domain=$(hostname --fqdn)&path=$APP_PATH" \
+                --args "domain=$APP_DOMAIN&path=$APP_PATH" \
                 --force
             fi
           ENDSSH
