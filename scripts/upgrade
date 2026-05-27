@@ -22,7 +22,8 @@ ynh_copy_app_sources "$install_dir"
 #=================================================
 ynh_script_progression "Updating Python dependencies..."
 
-if [ ! -d "$install_dir/venv" ]; then
+if [ ! -x "$install_dir/venv/bin/python3" ]; then
+    rm -rf "$install_dir/venv"
     python3 -m venv "$install_dir/venv"
 fi
 "$install_dir/venv/bin/pip" install --quiet --upgrade pip
