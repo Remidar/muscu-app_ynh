@@ -106,15 +106,9 @@ jobs:
             IS_INSTALLED=$(sudo yunohost app list --output-as json \
               | python3 -c "import sys,json; ids=[a['id'] for a in json.load(sys.stdin).get('apps',[])]; print('yes' if '$APP_ID' in ids else 'no')")
 
-            echo "==> Nginx conf for domain $APP_DOMAIN:"
-            ls /etc/nginx/conf.d/$APP_DOMAIN.d/ 2>/dev/null || echo "(directory empty or missing)"
-            for f in /etc/nginx/conf.d/$APP_DOMAIN.d/*.conf; do
-              [ -f "$f" ] && echo "--- $f ---" && cat "$f" || true
-            done
-
-            # Remove legacy manual nginx conf left from pre-YunoHost deployment
+            # Remove legacy manual nginx conf from pre-YunoHost direct deployment
             if [ -f "/etc/nginx/conf.d/$APP_DOMAIN.d/app.conf" ]; then
-              echo "==> Removing legacy app.conf (pre-YunoHost manual install)..."
+              echo "==> Removing legacy app.conf..."
               sudo rm -f "/etc/nginx/conf.d/$APP_DOMAIN.d/app.conf"
               sudo nginx -t && sudo systemctl reload nginx || true
             fi
