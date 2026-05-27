@@ -4,6 +4,7 @@ let currentTags = [];
 let editTags = [];
 let editSessionId = null;
 let activeFilter = null;
+const _sessionCache = {}; // id → session data
 
 document.addEventListener("DOMContentLoaded", async () => {
   await initConfig();
@@ -69,7 +70,8 @@ async function handleSessionDeepLink() {
   const resp = await apiFetch(`${API}/api/sessions/${sid}`);
   if (!resp.ok) return;
   const s = await resp.json();
-  await openSession(s.id, s.date, s.notes || "");
+  _sessionCache[s.id] = s;
+  await openSession(s.id);
   stripSessionQueryFromUrl();
 }
 
@@ -124,8 +126,10 @@ async function loadSessions() {
     return;
   }
 
+  for (const s of sessions) _sessionCache[s.id] = s;
+
   el.innerHTML = sessions.map(s => `
-    <div class="session-item" onclick="openSession(${s.id}, '${s.date}', '${(s.notes||'').replace(/'/g,"\\'")}')">
+    <div class="session-item" onclick="openSession(${s.id})">
       <div>
         <div class="session-date">${formatDate(s.date)}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center">
@@ -239,8 +243,16 @@ function closeEditModal() {
 }
 
 // Session detail
-async function openSession(id, date, notes) {
+async function openSession(id) {
   currentSessionId = id;
+  let s = _sessionCache[id];
+  if (!s) {
+    const resp = await apiFetch(`${API}/api/sessions/${id}`);
+    if (!resp.ok) return;
+    s = await resp.json();
+    _sessionCache[id] = s;
+  }
+  const { date, notes } = s;
   document.getElementById("modal-title").textContent = `${formatDate(date)}${notes ? " — " + notes : ""}`;
   document.getElementById("modal-session").classList.remove("hidden");
   document.body.style.overflow = "hidden";

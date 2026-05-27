@@ -29,8 +29,9 @@ async function apiFetch(url, opts = {}) {
       headers: { "Content-Type": "application/json", "X-API-Key": API_KEY, ...(opts.headers || {}) }
     });
     if (!resp.ok) {
-      const data = await resp.json().catch(() => ({}));
-      showError(data.detail || `Erreur serveur (${resp.status})`);
+      resp.clone().json().catch(() => ({})).then(data => {
+        showError(data.detail || `Erreur serveur (${resp.status})`);
+      });
     }
     return resp;
   } catch (err) {
