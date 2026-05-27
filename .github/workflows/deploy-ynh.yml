@@ -108,7 +108,7 @@ jobs:
               echo "==> App $APP_ID not found — installing…"
               sudo yunohost app install "$SOURCE_URL" \
                 --args "domain=$(hostname --fqdn)&path=$APP_PATH" \
-                --no-safety-backup
+                --force
             fi
           ENDSSH
 
