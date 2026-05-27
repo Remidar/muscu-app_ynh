@@ -132,6 +132,7 @@ function renderSessionList(sessions) {
   `).join("");
 }
 
+function formatDate(dateStr) {
   const d = new Date(dateStr + "T12:00:00");
   return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long" });
 }

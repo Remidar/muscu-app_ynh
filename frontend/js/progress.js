@@ -22,11 +22,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 async function loadFrequent() {
-  const frequent = await apiFetch(`${API}/api/exercises/frequent`).then(r => r.json());
+  const res = await apiFetch(`${API}/api/exercises/frequent`);
+  if (!res.ok) return;
+  const frequent = await res.json();
   const el = document.getElementById("frequent-exercises");
   if (!frequent.length) { el.innerHTML = ""; return; }
   el.innerHTML = `<div class="frequent-list">${frequent.map(e =>
-    `<button type="button" class="frequent-btn" onclick="selectExercise('${escapeHtml(e.name).replace(/'/g, "&#039;")}')">${escapeHtml(e.name)}</button>`
+    `<button type="button" class="frequent-btn" data-name="${escapeHtml(e.name)}" onclick="selectExercise(this.dataset.name)">${escapeHtml(e.name)}</button>`
   ).join("")}</div>`;
 }
 
@@ -37,6 +39,7 @@ function selectExercise(name) {
 
 async function loadExercises() {
   const res = await apiFetch(`${API}/api/exercises`);
+  if (!res.ok) return;
   const exercises = await res.json();
   const sel = document.getElementById("select-exercise");
   exercises.forEach(e => {
@@ -66,6 +69,7 @@ async function onExerciseChange() {
   history.replaceState(null, "", `?ex=${encodeURIComponent(exercise)}`);
 
   const res = await apiFetch(`${API}/api/progress/${encodeURIComponent(exercise)}`);
+  if (!res.ok) return;
   const rawData = await res.json();
   currentData = rawData.data ?? rawData;
 
