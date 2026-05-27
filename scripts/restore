@@ -40,7 +40,7 @@ ynh_script_progression "Restoring systemd and NGINX configuration..."
 
 ynh_config_add_nginx
 ynh_config_add_systemd
-yunohost service add "$app" --description="Muscu workout tracker" --log_type=systemd
+yunohost service add "$app" --description="Muscu workout tracker"
 ynh_systemctl --service=nginx --action=reload
 ynh_systemctl --service="$app" --action=start --wait_until="Application startup complete" --log_path=systemd
 
